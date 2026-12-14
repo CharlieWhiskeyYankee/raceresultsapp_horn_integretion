@@ -651,10 +651,49 @@
             50% { background-color: white; color: #dc3545; }
             100% { background-color: #dc3545; color: white; }
         }
+        /* ===== Horn integration ===== */
+        .horn-switch-row { display:flex; align-items:center; gap:10px; margin:0; font-weight:bold; cursor:pointer; user-select:none; }
+        .horn-switch { position:relative; display:inline-block; width:46px; height:26px; flex:0 0 auto; }
+        .horn-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; opacity:0; cursor:pointer; }
+        .horn-slider { position:absolute; inset:0; background:#9aa5b1; border-radius:26px; transition:background .2s; pointer-events:none; }
+        .horn-slider::before { content:''; position:absolute; width:20px; height:20px; left:3px; top:3px; background:#fff; border-radius:50%; transition:transform .2s; }
+        .horn-switch input:checked + .horn-slider { background:#28a745; }
+        .horn-switch input:checked + .horn-slider::before { transform:translateX(20px); }
+        .horn-switch input:focus-visible + .horn-slider { outline:3px solid #80bdff; outline-offset:2px; }
+        .horn-switch input:disabled + .horn-slider { opacity:.45; }
+        .horn-arm-row { justify-content:center; font-size:1.15em; margin-top:10px; }
+        .horn-arm-row .horn-switch input:checked + .horn-slider { background:#dc3545; }
+        .horn-control { border:3px solid #b0c4de; background:#f0f8ff; border-radius:8px; padding:15px; margin-bottom:20px; text-align:center; }
+        .horn-control.horn-is-armed { border-color:#dc3545; background:#fff1f1; animation:horn-pulse 1.4s ease-in-out infinite; }
+        @keyframes horn-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(220,53,69,.55); } 50% { box-shadow:0 0 0 12px rgba(220,53,69,0); } }
+        .horn-armed-banner { background:#dc3545; color:#fff; font-weight:bold; font-size:1.3em; letter-spacing:.08em; padding:10px; border-radius:6px; margin:0 0 12px; }
+        .horn-pill { display:inline-block; padding:5px 12px; border-radius:16px; font-weight:bold; font-size:.9em; margin:0 4px 6px; color:#fff; background:#6c757d; }
+        .horn-pill.ok { background:#28a745; } .horn-pill.bad { background:#dc3545; } .horn-pill.warn { background:#ff9800; color:#222; }
+        .horn-blast-btn { display:block; width:100%; max-width:460px; margin:10px auto 8px; padding:26px 10px; font-size:1.9em; font-weight:bold; border-radius:12px; border:4px solid transparent; letter-spacing:.05em; line-height:1.2; color:#fff; }
+        .horn-blast-btn small { display:block; font-size:.45em; margin-top:6px; letter-spacing:.04em; }
+        .horn-blast-btn.state-armed { background:#dc3545; border-color:#8b0000; } .horn-blast-btn.state-armed:hover { background:#c82333; }
+        .horn-blast-btn.state-disarmed, .horn-blast-btn.state-disarmed:hover { background:#6c757d; border:4px dashed #ced4da; }
+        .horn-blast-btn.state-offline, .horn-blast-btn.state-offline:hover { background:#adb5bd; color:#333; border:4px dashed #6c757d; }
+        .horn-blast-btn.state-active, .horn-blast-btn.state-active:hover { background:#ff9800; color:#222; }
+        .horn-control select { width:auto; min-width:220px; font-size:1.05em; }
+        .horn-use-block { margin-top:12px; padding-top:12px; border-top:1px dashed #b0c4de; display:flex; flex-direction:column; align-items:center; gap:8px; }
+        .horn-use-options { display:flex; flex-direction:column; gap:10px; align-items:flex-start; padding:10px 16px; background:#fff; border:1px solid #b0c4de; border-radius:6px; }
+        .horn-auto-status { font-size:.9em; font-weight:bold; }
+        .horn-auto-status.ok { color:#1e7e34; } .horn-auto-status.warn { color:#b35c00; } .horn-auto-status.bad { color:#c82333; }
+        .fin-horn-icon { margin-left:4px; }
+        .horn-toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); max-width:90vw; padding:12px 18px; border-radius:6px; color:#fff; font-weight:bold; z-index:10000; box-shadow:0 2px 10px rgba(0,0,0,.3); background:#333; }
+        .horn-toast.error { background:#dc3545; } .horn-toast.warn { background:#ff9800; color:#222; } .horn-toast.ok { background:#28a745; }
+        .settings-section { border:1px solid #ddd; border-radius:6px; padding:15px; margin-bottom:20px; background:#fafcff; }
+        .horn-settings-grid { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0 0 12px; }
+        .horn-settings-grid dt { font-weight:bold; } .horn-settings-grid dd { margin:0; }
+        .horn-cfg-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:10px; }
+        .horn-support-msg { background:#fff3cd; border:1px solid #ffe08a; padding:10px; border-radius:4px; margin-bottom:12px; }
+        @media (prefers-reduced-motion: reduce) { .horn-control.horn-is-armed { animation:none; } }
     </style>
 </head>
 <body>
     <div id="save-status"></div>
+    <div id="horn-toast" class="horn-toast hidden" role="status" aria-live="polite"></div>
     
     <div id="gate-screen">
         <h2>Enter Access Word</h2>
@@ -675,6 +714,7 @@
             <button id="btn-series-results">Series Viewer</button>
             <button id="btn-race-view">Race Viewer</button>
             <button id="btn-calendar">Calendar</button>
+            <button id="btn-settings">Settings</button>
         </div>
 
         <!-- Series Management Tab -->
@@ -857,6 +897,12 @@
             </div>
             <div class="form-group">
                 <div class="checkbox-group">
+                    <input type="checkbox" id="use-horn-control-checkbox">
+                    <label for="use-horn-control-checkbox">Open Horn Control</label>
+                </div>
+            </div>
+            <div class="form-group">
+                <div class="checkbox-group">
                     <input type="checkbox" id="use-bulk-entry-checkbox">
                     <label for="use-bulk-entry-checkbox">Open Bulk Entry</label>
                 </div>
@@ -878,6 +924,29 @@
                     <button class="btn-edit" onclick="handleStartRace(event)">Start Race</button>
                     <button class="btn-danger hidden" onclick="handleResetStartTime(event)">Reset Start Time</button>
                 </div>
+                <div id="horn-use-slot-main"></div>
+            </div>
+
+            <!-- Horn Control -->
+            <div id="horn-control-section" class="horn-control hidden">
+                <h3 style="margin-top:0;">Horn Control</h3>
+                <div id="horn-armed-banner" class="horn-armed-banner hidden">&#9888; HORN ARMED &mdash; LIVE &#9888;</div>
+                <button id="horn-blast-btn" class="horn-blast-btn state-offline">HORN BLAST</button>
+                <select id="horn-pattern-select" aria-label="Blast pattern">
+                    <option value="SHORT" selected>Short Blast (Default)</option>
+                    <option value="LONG">Long Blast</option>
+                    <option value="SHORT2">2x Short Blast</option>
+                    <option value="SHORT3">3x Short Blast</option>
+                </select>
+                <div style="margin-top:12px;">
+                    <span id="horn-conn-pill" class="horn-pill bad">Horn NOT connected</span>
+                    <span id="horn-state-pill" class="horn-pill">State unknown</span>
+                </div>
+                <label class="horn-switch-row horn-arm-row">
+                    <span class="horn-switch"><input type="checkbox" id="horn-arm-toggle" disabled><span class="horn-slider"></span></span>
+                    <span>Arm Horn</span>
+                </label>
+                <button id="horn-kill-btn" class="btn-danger" style="margin-top:12px;">KILL HORN (stop now)</button>
             </div>
 
             <div id="edit-mode-warning" class="edit-mode-warning hidden"></div>
@@ -1126,10 +1195,50 @@
                 This text will be loaded each time the app starts.
             </p>
         </div>
+
+        <!-- Settings Tab -->
+        <div id="settings-tab" class="tab-content">
+            <h2>Settings</h2>
+            <p style="font-size:12px;color:#666;">Settings that rarely need to change. Horn settings are stored in this browser on this PC.</p>
+            <div class="settings-section">
+                <h3 style="margin-top:0;">Horn</h3>
+                <div id="horn-support-msg" class="horn-support-msg hidden"></div>
+                <h4>USB Connection</h4>
+                <dl class="horn-settings-grid">
+                    <dt>Status</dt><dd id="horn-set-conn">-</dd>
+                    <dt>Device</dt><dd id="horn-set-device">None</dd>
+                    <dt>Horn state</dt><dd id="horn-set-state">-</dd>
+                </dl>
+                <div>
+                    <button id="horn-select-btn">Select Horn Device...</button>
+                    <button id="horn-reconnect-btn" class="btn-secondary">Disconnect</button>
+                    <button id="horn-ping-btn" class="btn-secondary">Test Connection</button>
+                </div>
+                <div class="checkbox-group" style="margin-top:8px;">
+                    <input type="checkbox" id="horn-autoconnect-checkbox">
+                    <label for="horn-autoconnect-checkbox">Connect automatically when the horn is plugged in</label>
+                </div>
+                <small>First-time set-up: plug in the horn, click <strong>Select Horn Device...</strong> and choose <em>Horn Controller</em>. After that this PC reconnects automatically (use the board's native <strong>USB</strong> port, not the UART port).</small>
+                <h4>Blast Timing (stored in the horn)</h4>
+                <div class="horn-cfg-grid">
+                    <div><label for="horn-cfg-short">Short blast (ms)</label><input type="number" id="horn-cfg-short" min="100" max="3000" step="50"></div>
+                    <div><label for="horn-cfg-long">Long blast (ms)</label><input type="number" id="horn-cfg-long" min="200" max="6000" step="50"></div>
+                    <div><label for="horn-cfg-gap">Gap between blasts (ms)</label><input type="number" id="horn-cfg-gap" min="50" max="2000" step="50"></div>
+                    <div><label for="horn-cfg-max">Safety cut-off per blast (ms)</label><input type="number" id="horn-cfg-max" min="500" max="10000" step="100"></div>
+                </div>
+                <button id="horn-cfg-apply-btn">Apply to Horn</button>
+                <h4>Test (LED only, horn does not sound)</h4>
+                <select id="horn-test-pattern" style="width:auto;">
+                    <option value="SHORT">Short Blast</option><option value="LONG">Long Blast</option>
+                    <option value="SHORT2">2x Short Blast</option><option value="SHORT3">3x Short Blast</option>
+                </select>
+                <button id="horn-test-btn" class="btn-secondary">Test LED</button>
+            </div>
+        </div>
     </div>
 
     <script>
-        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzhem1VN12cxR54nQvZKvcXFs8q-Mg_7PEP5M-CqcLWx4eEOT__hxqe-N_UfebYTXKQ/exec';
+        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzhem1VN12cxR54nQvZKvcXFs8q-Mg_7PEP5M-CqcLWx4eEOT__hxqe-N_UfebYTXKQ/exec';;
 
         const yardstickData = [
             { boatClass: "125", yardstick: 123 }, { boatClass: "145", yardstick: 113 }, { boatClass: "29er", yardstick: 95 }, { boatClass: "420", yardstick: 112 }, { boatClass: "470", yardstick: 101 },
@@ -1184,6 +1293,8 @@
         const btnRaceView = document.getElementById('btn-race-view');
         const btnBoatList = document.getElementById('btn-boat-list');
         const btnCalendar = document.getElementById('btn-calendar');
+        const btnSettings = document.getElementById('btn-settings');
+        const settingsTab = document.getElementById('settings-tab');
 
         const singleEntryForm = document.getElementById('single-entry-form');
         const entryFormTitle = document.getElementById('entry-form-title');
@@ -1380,6 +1491,7 @@
         if(btnSeriesResults) btnSeriesResults.addEventListener('click', () => { setActiveTab(seriesResultsTab); if (viewSeries?.value) calculateSeriesResults(); });
         if(btnRaceView) btnRaceView.addEventListener('click', () => { setActiveTab(raceViewTab); if (viewAllSeries?.value) displayRaceViewer(); });
         if(btnCalendar) btnCalendar.addEventListener('click', () => setActiveTab(calendarTab));
+        if(btnSettings) btnSettings.addEventListener('click', () => setActiveTab(settingsTab));
 
         // Fix type-safety parsing to allow PHS saved as string/text format from Sheets or Local JSON exports
         const parsePhsValue = (val) => {
@@ -1525,6 +1637,7 @@
                 const raceData = shortCourseSessionRaces[scRaceIndex];
                 if (raceData) {
                     raceData.startTime = Date.now() + threeMinutes;
+                    hornRegisterCountdown(raceData.startTime);
                     syncShortCourseStartTimesToSeries();
                     renderShortCourseSessionRaces();
                     triggerSave();
@@ -1544,6 +1657,7 @@
                 }
                 if (raceData) {
                     raceData.startTime = Date.now() + threeMinutes;
+                    hornRegisterCountdown(raceData.startTime);
                     updateRaceStartUI();
                     triggerSave();
                 }
@@ -1555,6 +1669,7 @@
                 if (scRaceIndex !== -1) {
                     const raceData = shortCourseSessionRaces[scRaceIndex];
                     if (raceData) {
+                        hornCancelCountdown(raceData.startTime);
                         raceData.startTime = null;
                         syncShortCourseStartTimesToSeries();
                         renderShortCourseSessionRaces();
@@ -1563,6 +1678,7 @@
                 } else {
                     const raceData = currentSeries?.races.find(r => r.raceNumber === currentRace);
                     if (raceData) {
+                        hornCancelCountdown(raceData.startTime);
                         raceData.startTime = null;
                         updateRaceStartUI();
                         triggerSave();
@@ -1601,6 +1717,347 @@
             renderShortCourseSessionRaces();
             updateRaceStartUI();
         });
+
+        // ===================== HORN INTEGRATION =====================
+        // Talks to the "Horn Controller" (ESP32-S3) over USB using the Web Serial API.
+        // Line protocol v1 (see HornController/README.md):  "<id> CMD args" -> "<id> OK k=v ..." | "<id> ERR CODE text"; events "! STATE k=v".
+        const HORN_SETTINGS_KEY = 'lysterfield.horn.settings.v1';
+        const HORN_VENDOR_ID = 0x303A;
+        const HORN_EVENT_GRACE_MS = 2500;
+        const HORN_COUNTDOWN_EVENTS = [
+            { offsetMs: -180000, pattern: 'SHORT', label: '3 min' },
+            { offsetMs: -120000, pattern: 'SHORT', label: '2 min' },
+            { offsetMs: -60000,  pattern: 'LONG',  label: '1 min' },
+            { offsetMs: 0,       pattern: 'SHORT', label: 'start' }
+        ];
+        const hornSettings = Object.assign({ autoConnect: true, vendorId: HORN_VENDOR_ID, productId: 0 }, hornStorage('get'));
+        const hornAuto = { useHorn: false, countdown: false, finisher: true };
+        const hornLink = { port: null, reader: null, writer: null, readLoop: null, rxBuf: '', nextId: 1, pending: new Map(), lastRx: 0, connecting: false, manualOff: false };
+        const hornState = { link: 'disconnected', message: '', device: null, state: 'DISARMED', busy: false };
+        const hornQueue = [];
+        const hornCountdowns = new Set();
+        const hornFired = new Set();
+        let hornActiveSince = 0, hornCfg = null;
+        let hornPumping = false, hornToastTimer = null, hornLastSig = '';
+
+        class HornError extends Error { constructor(code, msg) { super(msg || code); this.code = code; } }
+        const hornEl = id => document.getElementById(id);
+        const hornSleep = ms => new Promise(r => setTimeout(r, ms));
+        function hornStorage(op, value) {
+            try {
+                if (op === 'set') localStorage.setItem(HORN_SETTINGS_KEY, JSON.stringify(value));
+                else return JSON.parse(localStorage.getItem(HORN_SETTINGS_KEY)) || {};
+            } catch (_) { return {}; }
+        }
+        function hornSupportProblem() {
+            if (!('serial' in navigator)) return 'This browser cannot talk to USB devices. Use Google Chrome or Microsoft Edge on a PC.';
+            if (!window.isSecureContext) return 'USB access needs a secure page (https:// or localhost).';
+            return '';
+        }
+        function hornNotify(msg, kind = 'info', ms = 5000) {
+            const el = hornEl('horn-toast'); if (!el) return;
+            el.textContent = msg; el.className = 'horn-toast ' + kind;
+            clearTimeout(hornToastTimer); hornToastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+        }
+        function hornErrText(e) {
+            const m = { BUSY: 'Horn is busy - wait for the current blast to finish.', NOT_ARMED: 'Horn is not armed.', TIMEOUT: 'Horn did not respond.', NOT_CONNECTED: 'Horn is not connected.' };
+            return m[e.code] || ('Horn error: ' + e.message);
+        }
+
+        // ---- Protocol ----
+        function hornParseKv(text) {
+            const out = {};
+            (text || '').split(/\s+/).forEach(t => { const i = t.indexOf('='); if (i > 0) out[t.slice(0, i)] = t.slice(i + 1); });
+            return out;
+        }
+        function hornApplyStatus(d) {
+            if (d.state) { if (d.state === 'HORN-ACTIVE' && hornState.state !== 'HORN-ACTIVE') hornActiveSince = Date.now(); hornState.state = d.state; }
+            if (d.short !== undefined) hornCfg = { short: +d.short, long: +d.long, gap: +d.gap, max: +d.max };
+            if (d.busy !== undefined) hornState.busy = d.busy === '1';
+            if (d.short !== undefined) {
+                ['short', 'long', 'gap', 'max'].forEach(k => { const el = hornEl('horn-cfg-' + k); if (el && d[k] !== undefined) el.value = d[k]; });
+            }
+            hornRenderUI();
+        }
+        function hornHandleLine(raw) {
+            const line = raw.trim(); if (!line) return;
+            let m = /^(\d+) (OK|ERR)(?: (.*))?$/.exec(line);
+            if (m) {
+                const p = hornLink.pending.get(Number(m[1]));
+                if (m[2] === 'OK') {
+                    const data = hornParseKv(m[3]); hornApplyStatus(data);
+                    if (p) { clearTimeout(p.timer); hornLink.pending.delete(Number(m[1])); p.resolve({ data }); }
+                } else if (p) {
+                    clearTimeout(p.timer); hornLink.pending.delete(Number(m[1]));
+                    const parts = (m[3] || '').split(' '); p.reject(new HornError(parts[0] || 'ERROR', parts.slice(1).join(' ')));
+                }
+                return;
+            }
+            m = /^! FAULT code=(\w+)/.exec(line);
+            if (m) {
+                const warn = /NO_RESPONSE|NO_POWER/.test(m[1]);
+                hornNotify(warn ? `HORN WARNING (${m[1]}): horn was commanded on but no relay/power was detected - it may not have sounded.`
+                                : `HORN FAULT (${m[1]}): output stuck on - horn force-stopped and DISARMED. Check the hardware, then re-arm.`, 'error', 15000);
+                return;
+            }
+            m = /^! STATE(?: (.*))?$/.exec(line);
+            if (m) hornApplyStatus(hornParseKv(m[1]));
+        }
+        function hornSend(cmd, args = '', timeoutMs = 1500) {
+            if (!hornLink.port || !hornLink.writer) return Promise.reject(new HornError('NOT_CONNECTED'));
+            const id = hornLink.nextId; hornLink.nextId = (id % 65535) + 1;
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => { hornLink.pending.delete(id); reject(new HornError('TIMEOUT')); }, timeoutMs);
+                hornLink.pending.set(id, { resolve, reject, timer });
+                hornLink.writer.write(new TextEncoder().encode(`${id} ${cmd}${args ? ' ' + args : ''}\n`))
+                    .catch(() => { clearTimeout(timer); hornLink.pending.delete(id); reject(new HornError('NOT_CONNECTED')); });
+            });
+        }
+        async function hornReadLoop(port) {
+            const reader = port.readable.getReader(); hornLink.reader = reader;
+            const dec = new TextDecoder();
+            try {
+                for (;;) {
+                    const { value, done } = await reader.read(); if (done) break;
+                    hornLink.lastRx = Date.now(); hornLink.rxBuf += dec.decode(value, { stream: true });
+                    let i; while ((i = hornLink.rxBuf.indexOf('\n')) >= 0) { const l = hornLink.rxBuf.slice(0, i); hornLink.rxBuf = hornLink.rxBuf.slice(i + 1); hornHandleLine(l); }
+                    if (hornLink.rxBuf.length > 512) hornLink.rxBuf = '';
+                }
+            } catch (_) { /* device removed */ }
+            try { reader.releaseLock(); } catch (_) {}
+            if (hornLink.port === port) { hornNotify('Horn disconnected', 'warn'); hornClosePort('Connection lost - will reconnect automatically'); }
+        }
+
+        // ---- Connection management ----
+        function hornSetLink(link, message = '') { hornState.link = link; hornState.message = message; hornRenderUI(); }
+        async function hornClosePort(message = '') {
+            const port = hornLink.port; hornLink.port = null; hornLink.connecting = false;
+            hornLink.pending.forEach(p => { clearTimeout(p.timer); p.reject(new HornError('NOT_CONNECTED')); }); hornLink.pending.clear();
+            if (port) {
+                try { await hornLink.reader?.cancel(); } catch (_) {}
+                try { await hornLink.readLoop; } catch (_) {}
+                try { hornLink.writer?.releaseLock(); } catch (_) {}
+                try { await port.close(); } catch (_) {}
+            }
+            hornLink.reader = hornLink.writer = hornLink.readLoop = null;
+            if (hornQueue.length) { hornNotify(`${hornQueue.length} horn blast(s) not sent - horn disconnected`, 'error'); hornQueue.length = 0; }
+            hornState.device = null; hornState.state = 'DISARMED'; hornState.busy = false;
+            hornSetLink('disconnected', message);
+        }
+        async function hornOpenPort(port) {
+            if (hornLink.connecting || hornLink.port) return false;
+            hornLink.connecting = true; hornSetLink('connecting', 'Connecting...');
+            try { await port.open({ baudRate: 115200 }); }
+            catch (_) { hornLink.connecting = false; hornSetLink('disconnected', 'Could not open the port - is another program or browser tab using it?'); return false; }
+            hornLink.port = port; hornLink.lastRx = Date.now(); hornLink.rxBuf = '';
+            hornLink.writer = port.writable.getWriter();
+            hornLink.readLoop = hornReadLoop(port);
+            try { await port.setSignals({ dataTerminalReady: true }); } catch (_) {}
+            let hello = null;
+            for (let i = 0; i < 3 && !hello && hornLink.port === port; i++) { try { hello = await hornSend('HELLO', '', 1000); } catch (_) {} }
+            if (hornLink.port !== port) return false;
+            if (!hello || hello.data.dev !== 'HORN-CONTROLLER' || hello.data.proto !== '1') {
+                await hornClosePort(hello ? 'That device is not a compatible Horn Controller.' : 'No response - is the Horn Controller firmware running?');
+                return false;
+            }
+            const info = port.getInfo ? port.getInfo() : {};
+            if (info.usbVendorId) { hornSettings.vendorId = info.usbVendorId; hornSettings.productId = info.usbProductId || 0; hornStorage('set', hornSettings); }
+            hornState.device = { out: hello.data.out, fw: hello.data.fw, vid: info.usbVendorId, pid: info.usbProductId };
+            hornLink.connecting = false; hornSetLink('connected');
+            if (hello.data.out === 'RGB') hornNotify('Horn connected in DEV MODE: output is the on-board RGB LED, the real horn is disabled', 'warn', 10000);
+            else hornNotify('Horn connected', 'ok', 2500);
+            return true;
+        }
+        async function hornAutoConnectTick() {
+            if (hornSupportProblem() || !hornSettings.autoConnect || hornLink.manualOff || hornLink.connecting || hornLink.port) return;
+            try {
+                for (const p of await navigator.serial.getPorts()) {
+                    const i = p.getInfo ? p.getInfo() : {};
+                    if (i.usbVendorId !== hornSettings.vendorId || (hornSettings.productId && i.usbProductId !== hornSettings.productId)) continue;
+                    if (await hornOpenPort(p)) return;
+                }
+            } catch (_) {}
+        }
+        async function hornSelectDevice() {
+            let port;
+            try { port = await navigator.serial.requestPort({ filters: [{ usbVendorId: HORN_VENDOR_ID }] }); }
+            catch (e) { if (e.name !== 'NotFoundError') hornNotify('Could not select device: ' + e.message, 'error'); return; }
+            hornLink.manualOff = false; await hornClosePort(); await hornOpenPort(port);
+        }
+
+        // ---- Sending blasts ----
+        async function hornPump() {
+            if (hornPumping) return; hornPumping = true;
+            try {
+                while (hornQueue.length && hornState.link === 'connected') {
+                    const it = hornQueue[0];
+                    if (Date.now() - it.at > 10000) { hornQueue.shift(); hornNotify(`Horn ${it.reason} blast skipped (horn busy too long)`, 'error'); continue; }
+                    if (hornState.busy) { await hornSleep(100); continue; }
+                    try { await hornSend(it.cmd, it.arg); hornQueue.shift(); }
+                    catch (e) { if (e.code === 'BUSY') { await hornSleep(150); continue; } hornQueue.shift(); hornNotify(`${it.reason}: ${hornErrText(e)}`, 'error'); }
+                }
+            } finally { hornPumping = false; }
+        }
+        function hornAutoBlast(pattern, reason) {
+            if (hornState.link !== 'connected') { hornNotify(`Horn NOT connected - ${reason} blast not sounded`, 'error', 8000); return; }
+            const live = hornState.state !== 'DISARMED';
+            if (!live) hornNotify(`Horn DISARMED - ${reason} blast was LED test only`, 'warn', 8000);
+            hornQueue.push({ cmd: live ? pattern : 'TEST', arg: live ? '' : pattern, at: Date.now(), reason });
+            hornPump();
+        }
+        async function hornManualBlast() {
+            const pattern = hornEl('horn-pattern-select').value;
+            if (hornState.link !== 'connected') { hornNotify('Horn is not connected.', 'error'); return; }
+            try {
+                if (hornState.state === 'DISARMED') { await hornSend('TEST', pattern); hornNotify('Horn is DISARMED - LED test only. Arm the horn to sound it.', 'warn'); }
+                else await hornSend(pattern);
+            } catch (e) { hornNotify(hornErrText(e), 'error'); }
+        }
+        async function hornSetArmed(arm) {
+            try { if (hornState.link !== 'connected') throw new HornError('NOT_CONNECTED'); await hornSend(arm ? 'ARM' : 'DISARM'); }
+            catch (e) { hornNotify(hornErrText(e), 'error'); }
+            hornRenderUI(true);
+        }
+        async function hornKill() {
+            hornQueue.length = 0;
+            if (hornState.link !== 'connected') { hornNotify('Horn is not connected.', 'error'); return; }
+            try { await hornSend('KILL'); } catch (e) { hornNotify(hornErrText(e), 'error'); }
+        }
+        async function hornApplyConfig() {
+            const lim = { short: [100, 3000], long: [200, 6000], gap: [50, 2000], max: [500, 10000] };
+            const parts = [];
+            for (const k of Object.keys(lim)) {
+                const v = Number(hornEl('horn-cfg-' + k).value);
+                if (!Number.isInteger(v) || v < lim[k][0] || v > lim[k][1]) { hornNotify(`"${k}" must be ${lim[k][0]}-${lim[k][1]} ms`, 'error'); return; }
+                parts.push(`${k}=${v}`);
+            }
+            try { await hornSend('CFG', parts.join(' ')); hornNotify('Timing saved to horn', 'ok'); } catch (e) { hornNotify(hornErrText(e), 'error'); }
+        }
+        async function hornPingTest() {
+            const t0 = performance.now();
+            try { await hornSend('PING'); hornNotify(`Horn responded in ${Math.round(performance.now() - t0)} ms`, 'ok'); } catch (e) { hornNotify(hornErrText(e), 'error'); }
+        }
+
+        // ---- Automatic horn (race start control) ----
+        function hornRegisterCountdown(startTime) { if (startTime) hornCountdowns.add(startTime); }
+        function hornCancelCountdown(startTime) { hornCountdowns.delete(startTime); }
+        function hornScheduleTick() {
+            const now = Date.now();
+            for (const start of [...hornCountdowns]) {
+                for (const ev of HORN_COUNTDOWN_EVENTS) {
+                    const key = start + ':' + ev.offsetMs, due = start + ev.offsetMs;
+                    if (hornFired.has(key) || now < due) continue;
+                    hornFired.add(key);
+                    // Horn/Countdown toggle state *at the moment of the event* decides whether it sounds.
+                    if (now - due <= HORN_EVENT_GRACE_MS && hornAuto.useHorn && hornAuto.countdown) hornAutoBlast(ev.pattern, ev.label);
+                }
+                if (now > start + 15000) hornCountdowns.delete(start);
+            }
+        }
+        const HORN_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" style="vertical-align:-2px" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/>';
+        const HORN_ICON_ON = HORN_SVG + '<path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        const HORN_ICON_OFF = HORN_SVG + '<path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+        function hornFinisherEnabled() { return hornAuto.useHorn && hornAuto.finisher; }
+        function hornFinisherBlast() { if (hornFinisherEnabled()) hornAutoBlast('SHORT', 'finish'); }
+        function hornFinisherIconSpan() {
+            const on = hornFinisherEnabled();
+            return `<span class="fin-horn-icon" title="Finisher's horn ${on ? 'ON' : 'OFF'}">${on ? HORN_ICON_ON : HORN_ICON_OFF}</span>`;
+        }
+        function hornUseBlockHtml() {
+            const sw = (cls, label) => `<label class="horn-switch-row"><span class="horn-switch"><input type="checkbox" class="${cls}"><span class="horn-slider"></span></span><span>${label}</span></label>`;
+            return `<div class="horn-use-block">${sw('horn-use-toggle', 'Use Horn')}
+                <div class="horn-use-options hidden">${sw('horn-countdown-toggle', 'Countdown Horn')}${sw('horn-finisher-toggle', "Finisher's Horn")}
+                <div class="horn-auto-status"></div></div></div>`;
+        }
+        function hornSyncAutoUI() {
+            const connected = hornState.link === 'connected', armed = connected && hornState.state !== 'DISARMED';
+            document.querySelectorAll('.horn-use-toggle').forEach(e => e.checked = hornAuto.useHorn);
+            document.querySelectorAll('.horn-countdown-toggle').forEach(e => e.checked = hornAuto.countdown);
+            document.querySelectorAll('.horn-finisher-toggle').forEach(e => e.checked = hornAuto.finisher);
+            document.querySelectorAll('.horn-use-options').forEach(e => e.classList.toggle('hidden', !hornAuto.useHorn));
+            const [cls, txt] = !connected ? ['bad', 'Horn NOT connected - nothing will sound'] : !armed ? ['warn', 'Horn DISARMED - automatic blasts only flash the test LED'] : ['ok', 'Horn connected and ARMED'];
+            document.querySelectorAll('.horn-auto-status').forEach(e => { e.className = 'horn-auto-status ' + cls; e.textContent = txt; });
+            document.querySelectorAll('.fin-horn-icon').forEach(e => { const on = hornFinisherEnabled(); e.innerHTML = on ? HORN_ICON_ON : HORN_ICON_OFF; e.title = `Finisher's horn ${on ? 'ON' : 'OFF'}`; });
+        }
+
+        // ---- UI rendering ----
+        function hornRenderUI(force = false) {
+            const connected = hornState.link === 'connected', st = hornState.state;
+            const armed = connected && st !== 'DISARMED', active = connected && st === 'HORN-ACTIVE';
+            const sig = [hornState.link, hornState.message, st, hornState.busy, hornState.device?.fw].join('|');
+            if (!force && sig === hornLastSig) return; hornLastSig = sig;
+            const problem = hornSupportProblem();
+            const connTxt = problem ? 'USB not supported' : connected ? 'Horn connected' : hornState.link === 'connecting' ? 'Connecting...' : 'Horn NOT connected';
+            const connCls = connected ? 'ok' : hornState.link === 'connecting' ? 'warn' : 'bad';
+            const section = hornEl('horn-control-section'); if (!section) return;
+            section.classList.toggle('horn-is-armed', armed);
+            hornEl('horn-armed-banner').classList.toggle('hidden', !armed);
+            const btn = hornEl('horn-blast-btn');
+            const [bCls, bHtml] = !connected ? ['offline', 'HORN BLAST<small>NOT CONNECTED</small>']
+                : active ? ['active', 'HORN SOUNDING<small>use KILL HORN to stop</small>']
+                : armed ? ['armed', 'HORN BLAST<small>ARMED &ndash; LIVE</small>']
+                : ['disarmed', 'HORN BLAST<small>DISARMED &ndash; LED test only</small>'];
+            btn.className = 'horn-blast-btn state-' + bCls; btn.innerHTML = bHtml;
+            const cp = hornEl('horn-conn-pill'); cp.textContent = connTxt; cp.className = 'horn-pill ' + connCls;
+            const sp = hornEl('horn-state-pill');
+            sp.textContent = connected ? st : 'State unknown'; sp.className = 'horn-pill ' + (!connected ? '' : active ? 'warn' : armed ? 'bad' : '');
+            const tg = hornEl('horn-arm-toggle'); tg.checked = armed; tg.disabled = !connected;
+            // Settings tab
+            hornEl('horn-set-conn').textContent = problem || (connected ? 'Connected' : hornState.message || 'Not connected');
+            hornEl('horn-set-device').textContent = connected && hornState.device ? `Horn Controller (firmware ${hornState.device.fw}${hornState.device.vid ? ', USB ' + hornState.device.vid.toString(16).toUpperCase() + ':' + (hornState.device.pid || 0).toString(16).toUpperCase().padStart(4, '0') : ''})` : 'None';
+            if (connected && hornState.device?.out === 'RGB') hornEl('horn-set-device').textContent += ' - DEV MODE (RGB LED only, no real horn)';
+            hornEl('horn-set-state').textContent = connected ? st : '-';
+            const sm = hornEl('horn-support-msg'); sm.textContent = problem; sm.classList.toggle('hidden', !problem);
+            hornEl('horn-select-btn').disabled = !!problem;
+            const rc = hornEl('horn-reconnect-btn'); rc.textContent = hornLink.port ? 'Disconnect' : 'Reconnect'; rc.disabled = !!problem;
+            ['horn-ping-btn', 'horn-cfg-apply-btn', 'horn-test-btn'].forEach(id => hornEl(id).disabled = !connected);
+            hornSyncAutoUI();
+        }
+
+        function hornInit() {
+            hornEl('horn-use-slot-main').innerHTML = hornUseBlockHtml();
+            const ac = hornEl('horn-autoconnect-checkbox'); ac.checked = !!hornSettings.autoConnect;
+            ac.addEventListener('change', () => { hornSettings.autoConnect = ac.checked; hornStorage('set', hornSettings); hornLink.manualOff = false; if (ac.checked) hornAutoConnectTick(); });
+            hornEl('use-horn-control-checkbox').addEventListener('change', e => hornEl('horn-control-section').classList.toggle('hidden', !e.target.checked));
+            hornEl('horn-blast-btn').addEventListener('click', hornManualBlast);
+            hornEl('horn-kill-btn').addEventListener('click', hornKill);
+            hornEl('horn-arm-toggle').addEventListener('change', e => hornSetArmed(e.target.checked));
+            hornEl('horn-select-btn').addEventListener('click', hornSelectDevice);
+            hornEl('horn-reconnect-btn').addEventListener('click', async () => {
+                if (hornLink.port) { hornLink.manualOff = true; await hornClosePort('Disconnected by user'); }
+                else { hornLink.manualOff = false; await hornAutoConnectTick(); if (!hornLink.port) hornNotify('No known horn found. Use "Select Horn Device..."', 'warn'); }
+            });
+            hornEl('horn-ping-btn').addEventListener('click', hornPingTest);
+            hornEl('horn-cfg-apply-btn').addEventListener('click', hornApplyConfig);
+            hornEl('horn-test-btn').addEventListener('click', async () => { try { await hornSend('TEST', hornEl('horn-test-pattern').value); } catch (e) { hornNotify(hornErrText(e), 'error'); } });
+            document.addEventListener('change', e => {
+                const t = e.target; if (!t.matches) return;
+                if (t.matches('.horn-use-toggle')) { hornAuto.useHorn = t.checked; if (t.checked) { hornAuto.countdown = false; hornAuto.finisher = true; } }
+                else if (t.matches('.horn-countdown-toggle')) hornAuto.countdown = t.checked;
+                else if (t.matches('.horn-finisher-toggle')) hornAuto.finisher = t.checked;
+                else return;
+                hornSyncAutoUI();
+            });
+            setInterval(hornScheduleTick, 200);
+            if (!hornSupportProblem()) {
+                navigator.serial.addEventListener('connect', () => setTimeout(hornAutoConnectTick, 500));
+                navigator.serial.addEventListener('disconnect', e => { if (e.target === hornLink.port) hornClosePort('Horn unplugged'); });
+                setInterval(() => { if (hornLink.port && hornState.link === 'connected' && Date.now() - hornLink.lastRx > 5000) { hornNotify('Horn stopped responding', 'error'); hornClosePort('Horn stopped responding'); } }, 1000);
+                setInterval(hornAutoConnectTick, 3000);
+                // Fail-safe: a pattern can never legitimately last longer than this, so a longer "HORN-ACTIVE" means stuck on.
+                setInterval(() => {
+                    if (hornState.link !== 'connected' || hornState.state !== 'HORN-ACTIVE') return;
+                    const c = hornCfg || { short: 2000, long: 6000, gap: 2000, max: 10000 };
+                    const limit = 3 * Math.min(Math.max(c.short, c.long), c.max) + 2 * c.gap + 2000;
+                    if (Date.now() - hornActiveSince > limit) {
+                        hornActiveSince = Date.now(); hornNotify('Horn appears stuck ON - sending KILL', 'error', 10000);
+                        hornSend('KILL').catch(() => hornSend('DISARM').catch(() => {}));
+                    }
+                }, 500);
+                hornAutoConnectTick();
+            }
+            hornRenderUI(true);
+        }
 
         // --- Yardstick Functions ---
         function initYardsticks() {
@@ -2520,7 +2977,7 @@
                 let actionsHTML = '';
                 if (useRaceStartTimeCheckbox.checked && (entry.status === '' || entry.status === 'finished')) {
                     const finButtonClass = (entry.elapsedTime && isValidTimeFormat(entry.elapsedTime)) ? 'btn-danger' : 'btn-edit';
-                    actionsHTML += `<button class="fin-btn ${finButtonClass}" onclick="handleFinButtonClick(this, ${index})">FINISH</button>`;
+                    actionsHTML += `<button class="fin-btn ${finButtonClass}" onclick="handleFinButtonClick(this, ${index})">FINISH${hornFinisherIconSpan()}</button>`;
                 }
                 actionsHTML += `<button class="btn-danger" onclick="removeEntry(${index})">Rem</button>`;
 
@@ -2912,6 +3369,7 @@
                             <button class="btn-edit ${isStarted ? 'hidden' : ''}" onclick="handleStartRace(event, ${sessionRaceIndex})">Start Race</button>
                             <button class="btn-danger ${!isStarted ? 'hidden' : ''}" onclick="handleResetStartTime(event, ${sessionRaceIndex})">Reset Start Time</button>
                         </div>
+                        ${hornUseBlockHtml()}
                     </div>`;
 
                 let tableHTML = `
@@ -2937,7 +3395,7 @@
                     let actionsHTML_sc = '';
                     if (useRaceStartTimeCheckbox.checked && (entry.status === '' || entry.status === 'finished')) {
                         const finButtonClass_sc = (entry.elapsedTime && isValidTimeFormat(entry.elapsedTime)) ? 'btn-danger' : 'btn-edit';
-                        actionsHTML_sc += `<button class="fin-btn ${finButtonClass_sc}" onclick="handleFinButtonClick(this, ${entryIndex}, ${sessionRaceIndex})">FINISH</button>`;
+                        actionsHTML_sc += `<button class="fin-btn ${finButtonClass_sc}" onclick="handleFinButtonClick(this, ${entryIndex}, ${sessionRaceIndex})">FINISH${hornFinisherIconSpan()}</button>`;
                     }
                     actionsHTML_sc += `<button class="btn-danger" onclick="removeShortCourseEntry(${sessionRaceIndex}, ${entryIndex})">Rem</button>`;
 
@@ -2988,6 +3446,7 @@
                 raceSection.innerHTML = widgetHTML + tableHTML;
                 shortCourseRacesContainer.appendChild(raceSection);
             });
+            hornSyncAutoUI();
         }
 
         function updateShortCourseEntry(raceIndexInSession, entryIndex, field, value) {
@@ -3200,6 +3659,7 @@
                 entry.elapsedTime = timeStr;
                 entry.status = 'finished';
                 dataWasChanged = true;
+                hornFinisherBlast();
             }
 
             if (dataWasChanged) {
@@ -3257,6 +3717,7 @@
                 entry.elapsedTime = timeStr;
                 entry.status = 'finished';
                 dataWasChanged = true;
+                hornFinisherBlast();
             }
 
             if (dataWasChanged) {
@@ -6047,6 +6508,7 @@
     async function initApp() {
         console.log("Initializing sailing app...");
         initYardsticks();
+        hornInit();
         if (raceTimerDisplayInterval) clearInterval(raceTimerDisplayInterval);
         raceTimerDisplayInterval = setInterval(updateAllVisibleTimers, 1000);
         
