@@ -911,7 +911,7 @@
                 </div>
             </div>
 
-            <div class="timer-horn-row">
+            <div id="timer-horn-row" class="timer-horn-row">
             <!-- Race Start Widget -->
             <div id="race-start-widget" class="race-start-widget hidden">
                 <h3 style="margin-top:0; color: #003366;">Race Start Control</h3>
@@ -1207,6 +1207,11 @@
             <div class="settings-section">
                 <h3 style="margin-top:0;">Horn</h3>
                 <div id="horn-support-msg" class="horn-support-msg hidden"></div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="horn-practice-checkbox" autocomplete="off">
+                    <label for="horn-practice-checkbox">Practice Mode (simulate a connected horn, no hardware used)</label>
+                </div>
+                <small>Try the horn controls without the hardware: the horn behaves as if connected, and a tone plays through this PC's speakers instead. Test blasts stay silent, as with the real LED test. Practice Mode switches off when the page is reloaded.</small>
                 <h4>USB Connection</h4>
                 <dl class="horn-settings-grid">
                     <dt>Status</dt><dd id="horn-set-conn">-</dd>
@@ -1242,7 +1247,7 @@
     </div>
 
     <script>
-        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyukdcNI1dbCSQPVFC9_Rph0qM_cF2gMG1IX5YE7sJB5yFEjKke0IP01zLw3wNNNBsvlw/exec';
+        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzhem1VN12cxR54nQvZKvcXFs8q-Mg_7PEP5M-CqcLWx4eEOT__hxqe-N_UfebYTXKQ/exec';
 
         const yardstickData = [
             { boatClass: "125", yardstick: 123 }, { boatClass: "145", yardstick: 113 }, { boatClass: "29er", yardstick: 95 }, { boatClass: "420", yardstick: 112 }, { boatClass: "470", yardstick: 101 },
@@ -1738,6 +1743,8 @@
         const hornAuto = { countdown: false, finisher: true };   // automatic horns only act while Horn Control is open
         const hornLink = { port: null, reader: null, writer: null, readLoop: null, rxBuf: '', nextId: 1, pending: new Map(), lastRx: 0, connecting: false, manualOff: false };
         const hornState = { link: 'disconnected', message: '', device: null, state: 'DISARMED', busy: false };
+        // Practice Mode: a simulated horn that speaks the same commands as the real one (no hardware used).
+        const hornSim = { on: false, armed: false, running: false, test: false, timer: null, audio: null, osc: null, cfg: { short: 500, long: 2000, gap: 500, max: 5000 } };
         const hornQueue = [];
         const hornCountdowns = new Set();
         const hornFired = new Set();
@@ -1808,6 +1815,7 @@
             if (m) hornApplyStatus(hornParseKv(m[1]));
         }
         function hornSend(cmd, args = '', timeoutMs = 1500) {
+            if (hornSim.on) return hornSimSend(cmd, args);
             if (!hornLink.port || !hornLink.writer) return Promise.reject(new HornError('NOT_CONNECTED'));
             const id = hornLink.nextId; hornLink.nextId = (id % 65535) + 1;
             return new Promise((resolve, reject) => {
@@ -1873,7 +1881,7 @@
             return true;
         }
         async function hornAutoConnectTick() {
-            if (hornSupportProblem() || !hornSettings.autoConnect || hornLink.manualOff || hornLink.connecting || hornLink.port) return;
+            if (hornSim.on || hornSupportProblem() || !hornSettings.autoConnect || hornLink.manualOff || hornLink.connecting || hornLink.port) return;
             try {
                 for (const p of await navigator.serial.getPorts()) {
                     const i = p.getInfo ? p.getInfo() : {};
@@ -1887,6 +1895,94 @@
             try { port = await navigator.serial.requestPort({ filters: [{ usbVendorId: HORN_VENDOR_ID }] }); }
             catch (e) { if (e.name !== 'NotFoundError') hornNotify('Could not select device: ' + e.message, 'error'); return; }
             hornLink.manualOff = false; await hornClosePort(); await hornOpenPort(port);
+        }
+
+        // ---- Practice Mode (simulated horn) ----
+        function hornSimTone(on) {
+            try {
+                if (!hornSim.audio) hornSim.audio = new (window.AudioContext || window.webkitAudioContext)();
+                const a = hornSim.audio; if (a.state === 'suspended') a.resume();
+                if (on && !hornSim.osc) {
+                    const o = a.createOscillator(), g = a.createGain();
+                    o.type = 'sawtooth'; o.frequency.value = 400; g.gain.value = 0.15;
+                    o.connect(g); g.connect(a.destination); o.start(); hornSim.osc = o;
+                } else if (!on && hornSim.osc) { hornSim.osc.stop(); hornSim.osc = null; }
+            } catch (_) {}
+        }
+        function hornSimStatus(extra) {
+            return Object.assign({ state: hornSim.running && !hornSim.test ? 'HORN-ACTIVE' : hornSim.armed ? 'ARMED' : 'DISARMED', busy: hornSim.running ? '1' : '0' }, extra);
+        }
+        function hornSimStop() {
+            clearTimeout(hornSim.timer); hornSim.running = false; hornSimTone(false);
+        }
+        function hornSimRun(count, isLong, test) {
+            const onMs = Math.min(isLong ? hornSim.cfg.long : hornSim.cfg.short, hornSim.cfg.max);
+            let done = 0; hornSim.running = true; hornSim.test = test;
+            const pulse = () => {
+                hornSimTone(!test);                              // tests stay silent, like the real LED-only test
+                hornSim.timer = setTimeout(() => {
+                    hornSimTone(false);
+                    if (++done >= count) { hornSim.running = false; hornApplyStatus(hornSimStatus()); }
+                    else hornSim.timer = setTimeout(pulse, hornSim.cfg.gap);
+                }, onMs);
+            };
+            pulse();
+        }
+        function hornSimExec(cmd, args) {
+            const patterns = { SHORT: [1, false], LONG: [1, true], SHORT2: [2, false], SHORT3: [3, false] };
+            let extra = {};
+            if (cmd === 'HELLO') extra = { dev: 'HORN-CONTROLLER', fw: 'practice', proto: '1', out: 'SIM', short: hornSim.cfg.short, long: hornSim.cfg.long, gap: hornSim.cfg.gap, max: hornSim.cfg.max };
+            else if (cmd === 'PING' || cmd === 'STATUS') { /* state only */ }
+            else if (cmd === 'ARM') hornSim.armed = true;
+            else if (cmd === 'DISARM') { hornSimStop(); hornSim.armed = false; }
+            else if (cmd === 'KILL') hornSimStop();
+            else if (cmd === 'CFG') {
+                const lim = { short: [100, 3000], long: [200, 6000], gap: [50, 2000], max: [500, 10000] }, n = Object.assign({}, hornSim.cfg);
+                for (const tok of args.split(/\s+/).filter(Boolean)) {
+                    const [k, v] = tok.split('='), x = Number(v);
+                    if (!lim[k] || !(x >= lim[k][0] && x <= lim[k][1])) throw new HornError('BAD_ARGS', 'unknown key or value out of range');
+                    n[k] = x;
+                }
+                if (n.short > n.max || n.long > n.max) throw new HornError('BAD_ARGS', 'short/long must be <= max');
+                hornSim.cfg = n; extra = Object.assign({}, n);
+            } else if (cmd === 'TEST') {
+                const pt = patterns[(args || '').trim().toUpperCase()];
+                if (!pt) throw new HornError('BAD_ARGS', 'TEST needs SHORT|LONG|SHORT2|SHORT3');
+                if (hornSim.running) throw new HornError('BUSY', 'a blast is in progress');
+                hornSimRun(pt[0], pt[1], true);
+            } else if (patterns[cmd]) {
+                if (!hornSim.armed) throw new HornError('NOT_ARMED', 'horn is disarmed');
+                if (hornSim.running) throw new HornError('BUSY', 'a blast is in progress');
+                hornSimRun(patterns[cmd][0], patterns[cmd][1], false);
+            } else throw new HornError('BAD_CMD', 'unknown command');
+            const data = hornSimStatus(extra);
+            Object.keys(data).forEach(k => data[k] = String(data[k]));
+            hornApplyStatus(data);
+            return data;
+        }
+        function hornSimSend(cmd, args) {
+            return new Promise((resolve, reject) => setTimeout(() => {
+                try { resolve({ data: hornSimExec(String(cmd).toUpperCase(), args || '') }); } catch (e) { reject(e); }
+            }, 15));
+        }
+        async function hornSetPractice(on) {
+            if (on === hornSim.on) return;
+            if (on) {
+                await hornClosePort();                         // drop any real connection first
+                Object.assign(hornSim, { on: true, armed: false, running: false, cfg: { short: 500, long: 2000, gap: 500, max: 5000 } });
+                hornSimTone(false);                            // create/resume audio inside this click
+                hornState.device = { out: 'SIM', fw: 'practice' };
+                hornState.state = 'DISARMED'; hornState.busy = false;
+                hornSetLink('connected');
+                await hornSend('HELLO');
+                hornNotify('Practice Mode ON - simulated horn, no hardware used. A tone plays instead of the horn.', 'warn', 8000);
+            } else {
+                hornSimStop(); hornSim.on = false; hornQueue.length = 0;
+                hornState.device = null; hornState.state = 'DISARMED'; hornState.busy = false;
+                hornSetLink('disconnected', '');
+                hornNotify('Practice Mode OFF', 'info', 3000);
+                hornAutoConnectTick();
+            }
         }
 
         // ---- Sending blasts ----
@@ -1978,11 +2074,11 @@
         function hornRenderUI(force = false) {
             const connected = hornState.link === 'connected', st = hornState.state;
             const armed = connected && st !== 'DISARMED', active = connected && st === 'HORN-ACTIVE';
-            const sig = [hornState.link, hornState.message, st, hornState.busy, hornState.device?.fw].join('|');
+            const sig = [hornState.link, hornState.message, st, hornState.busy, hornState.device?.fw, hornSim.on].join('|');
             if (!force && sig === hornLastSig) return; hornLastSig = sig;
             const problem = hornSupportProblem();
-            const connTxt = problem ? 'USB not supported' : connected ? 'Horn connected' : hornState.link === 'connecting' ? 'Connecting...' : 'Horn NOT connected';
-            const connCls = connected ? 'ok' : hornState.link === 'connecting' ? 'warn' : 'bad';
+            const connTxt = hornSim.on ? 'PRACTICE MODE (simulated horn)' : problem ? 'USB not supported' : connected ? 'Horn connected' : hornState.link === 'connecting' ? 'Connecting...' : 'Horn NOT connected';
+            const connCls = hornSim.on ? 'warn' : connected ? 'ok' : hornState.link === 'connecting' ? 'warn' : 'bad';
             const section = hornEl('horn-control-section'); if (!section) return;
             const btn = hornEl('horn-blast-btn');
             const [bCls, bHtml] = !connected ? ['offline', 'HORN BLAST<small>NOT CONNECTED</small>']
@@ -1995,15 +2091,24 @@
             sp.textContent = connected ? st : 'State unknown'; sp.className = 'horn-pill ' + (!connected ? '' : active ? 'warn' : armed ? 'bad' : '');
             const tg = hornEl('horn-arm-toggle'); tg.checked = armed; tg.disabled = !connected;
             // Settings tab
-            hornEl('horn-set-conn').textContent = problem || (connected ? 'Connected' : hornState.message || 'Not connected');
+            hornEl('horn-set-conn').textContent = hornSim.on ? 'Practice Mode - simulated horn, no hardware used' : problem || (connected ? 'Connected' : hornState.message || 'Not connected');
             hornEl('horn-set-device').textContent = connected && hornState.device ? `Horn Controller (firmware ${hornState.device.fw}${hornState.device.vid ? ', USB ' + hornState.device.vid.toString(16).toUpperCase() + ':' + (hornState.device.pid || 0).toString(16).toUpperCase().padStart(4, '0') : ''})` : 'None';
+            if (hornSim.on) hornEl('horn-set-device').textContent = 'Simulated horn (Practice Mode)';
             if (connected && hornState.device?.out === 'RGB') hornEl('horn-set-device').textContent += ' - DEV MODE (RGB LED only, no real horn)';
             hornEl('horn-set-state').textContent = connected ? st : '-';
-            const sm = hornEl('horn-support-msg'); sm.textContent = problem; sm.classList.toggle('hidden', !problem);
-            hornEl('horn-select-btn').disabled = !!problem;
-            const rc = hornEl('horn-reconnect-btn'); rc.textContent = hornLink.port ? 'Disconnect' : 'Reconnect'; rc.disabled = !!problem;
+            const sm = hornEl('horn-support-msg'); sm.textContent = problem; sm.classList.toggle('hidden', !problem || hornSim.on);
+            hornEl('horn-select-btn').disabled = !!problem || hornSim.on;
+            const rc = hornEl('horn-reconnect-btn'); rc.textContent = hornLink.port ? 'Disconnect' : 'Reconnect'; rc.disabled = !!problem || hornSim.on;
             ['horn-ping-btn', 'horn-cfg-apply-btn', 'horn-test-btn'].forEach(id => hornEl(id).disabled = !connected);
             hornSyncAutoUI();
+        }
+
+        // The app moves the Race Start Control next to the entries table; keep it and Horn Control together as one row.
+        function placeTimerHornRow() {
+            const row = document.getElementById('timer-horn-row');
+            if (!row || !raceStartWidget || !standardEntriesDisplay || !standardEntriesDisplay.parentNode) return;
+            row.insertBefore(raceStartWidget, row.firstChild);
+            standardEntriesDisplay.parentNode.insertBefore(row, standardEntriesDisplay);
         }
 
         function hornInit() {
@@ -2014,6 +2119,7 @@
             hornEl('horn-kill-btn').addEventListener('click', hornKill);
             hornEl('horn-arm-toggle').addEventListener('change', e => hornSetArmed(e.target.checked));
             hornEl('horn-select-btn').addEventListener('click', hornSelectDevice);
+            hornEl('horn-practice-checkbox').addEventListener('change', e => hornSetPractice(e.target.checked));
             hornEl('horn-reconnect-btn').addEventListener('click', async () => {
                 if (hornLink.port) { hornLink.manualOff = true; await hornClosePort('Disconnected by user'); }
                 else { hornLink.manualOff = false; await hornAutoConnectTick(); if (!hornLink.port) hornNotify('No known horn found. Use "Select Horn Device..."', 'warn'); }
@@ -4910,9 +5016,7 @@
              const hintEl = document.getElementById('saved-boat-selector-hint');
              if (hintEl) hintEl.textContent = 'Select a boat to add. Enter their handicap start time and laps below.';
 
-             if (raceStartWidget && standardEntriesDisplay && standardEntriesDisplay.parentNode) {
-                 standardEntriesDisplay.parentNode.insertBefore(raceStartWidget, standardEntriesDisplay);
-             }
+             placeTimerHornRow();
              if (bulkAddBoatsSection && singleEntryForm && singleEntryForm.parentNode) {
                  singleEntryForm.parentNode.insertBefore(bulkAddBoatsSection, singleEntryForm);
              }
@@ -4945,9 +5049,7 @@
              document.getElementById('wind-speed-section')?.classList.remove('hidden');
              document.getElementById('results-score-type-group')?.classList.remove('hidden');
 
-             if (raceStartWidget && standardEntriesDisplay && standardEntriesDisplay.parentNode) {
-                 standardEntriesDisplay.parentNode.insertBefore(raceStartWidget, standardEntriesDisplay);
-             }
+             placeTimerHornRow();
              if (bulkAddBoatsSection && singleEntryForm && singleEntryForm.parentNode) {
                  singleEntryForm.parentNode.insertBefore(bulkAddBoatsSection, singleEntryForm);
              }
