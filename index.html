@@ -1744,7 +1744,7 @@
         const hornLink = { port: null, reader: null, writer: null, readLoop: null, rxBuf: '', nextId: 1, pending: new Map(), lastRx: 0, connecting: false, manualOff: false };
         const hornState = { link: 'disconnected', message: '', device: null, state: 'DISARMED', busy: false };
         // Practice Mode: a simulated horn that speaks the same commands as the real one (no hardware used).
-        const hornSim = { on: false, armed: false, running: false, test: false, timer: null, audio: null, osc: null, cfg: { short: 500, long: 2000, gap: 500, max: 5000 } };
+        const hornSim = { on: false, armed: false, running: false, test: false, timer: null, audio: null, osc: null, cfg: { short: 250, long: 800, gap: 300, max: 5000 } };
         const hornQueue = [];
         const hornCountdowns = new Set();
         const hornFired = new Set();
@@ -1969,7 +1969,7 @@
             if (on === hornSim.on) return;
             if (on) {
                 await hornClosePort();                         // drop any real connection first
-                Object.assign(hornSim, { on: true, armed: false, running: false, cfg: { short: 500, long: 2000, gap: 500, max: 5000 } });
+                Object.assign(hornSim, { on: true, armed: false, running: false, cfg: { short: 250, long: 800, gap: 300, max: 5000 } });
                 hornSimTone(false);                            // create/resume audio inside this click
                 hornState.device = { out: 'SIM', fw: 'practice' };
                 hornState.state = 'DISARMED'; hornState.busy = false;
