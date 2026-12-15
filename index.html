@@ -664,9 +664,6 @@
         .horn-arm-row { justify-content:center; font-size:1.15em; margin-top:10px; }
         .horn-arm-row .horn-switch input:checked + .horn-slider { background:#dc3545; }
         .horn-control { border:3px solid #b0c4de; background:#f0f8ff; border-radius:8px; padding:15px; margin-bottom:20px; text-align:center; }
-        .horn-control.horn-is-armed { border-color:#dc3545; background:#fff1f1; animation:horn-pulse 1.4s ease-in-out infinite; }
-        @keyframes horn-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(220,53,69,.55); } 50% { box-shadow:0 0 0 12px rgba(220,53,69,0); } }
-        .horn-armed-banner { background:#dc3545; color:#fff; font-weight:bold; font-size:1.3em; letter-spacing:.08em; padding:10px; border-radius:6px; margin:0 0 12px; }
         .horn-pill { display:inline-block; padding:5px 12px; border-radius:16px; font-weight:bold; font-size:.9em; margin:0 4px 6px; color:#fff; background:#6c757d; }
         .horn-pill.ok { background:#28a745; } .horn-pill.bad { background:#dc3545; } .horn-pill.warn { background:#ff9800; color:#222; }
         .horn-blast-btn { display:block; width:100%; max-width:460px; margin:10px auto 8px; padding:26px 10px; font-size:1.9em; font-weight:bold; border-radius:12px; border:4px solid transparent; letter-spacing:.05em; line-height:1.2; color:#fff; }
@@ -676,10 +673,11 @@
         .horn-blast-btn.state-offline, .horn-blast-btn.state-offline:hover { background:#adb5bd; color:#333; border:4px dashed #6c757d; }
         .horn-blast-btn.state-active, .horn-blast-btn.state-active:hover { background:#ff9800; color:#222; }
         .horn-control select { width:auto; min-width:220px; font-size:1.05em; }
-        .horn-use-block { margin-top:12px; padding-top:12px; border-top:1px dashed #b0c4de; display:flex; flex-direction:column; align-items:center; gap:8px; }
-        .horn-use-options { display:flex; flex-direction:column; gap:10px; align-items:flex-start; padding:10px 16px; background:#fff; border:1px solid #b0c4de; border-radius:6px; }
-        .horn-auto-status { font-size:.9em; font-weight:bold; }
-        .horn-auto-status.ok { color:#1e7e34; } .horn-auto-status.warn { color:#b35c00; } .horn-auto-status.bad { color:#c82333; }
+        .timer-horn-row { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+        .timer-horn-row > * { flex:1 1 340px; min-width:0; }
+        .horn-auto-block { margin-top:14px; padding-top:12px; border-top:1px dashed #b0c4de; display:flex; flex-direction:column; align-items:center; gap:10px; }
+        .horn-auto-block h4 { margin:0; color:#003366; }
+        .horn-auto-toggles { display:flex; flex-direction:column; gap:10px; align-items:flex-start; }
         .fin-horn-icon { margin-left:4px; }
         .horn-toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); max-width:90vw; padding:12px 18px; border-radius:6px; color:#fff; font-weight:bold; z-index:10000; box-shadow:0 2px 10px rgba(0,0,0,.3); background:#333; }
         .horn-toast.error { background:#dc3545; } .horn-toast.warn { background:#ff9800; color:#222; } .horn-toast.ok { background:#28a745; }
@@ -688,7 +686,6 @@
         .horn-settings-grid dt { font-weight:bold; } .horn-settings-grid dd { margin:0; }
         .horn-cfg-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:10px; }
         .horn-support-msg { background:#fff3cd; border:1px solid #ffe08a; padding:10px; border-radius:4px; margin-bottom:12px; }
-        @media (prefers-reduced-motion: reduce) { .horn-control.horn-is-armed { animation:none; } }
     </style>
 </head>
 <body>
@@ -914,6 +911,7 @@
                 </div>
             </div>
 
+            <div class="timer-horn-row">
             <!-- Race Start Widget -->
             <div id="race-start-widget" class="race-start-widget hidden">
                 <h3 style="margin-top:0; color: #003366;">Race Start Control</h3>
@@ -924,13 +922,11 @@
                     <button class="btn-edit" onclick="handleStartRace(event)">Start Race</button>
                     <button class="btn-danger hidden" onclick="handleResetStartTime(event)">Reset Start Time</button>
                 </div>
-                <div id="horn-use-slot-main"></div>
             </div>
 
             <!-- Horn Control -->
             <div id="horn-control-section" class="horn-control hidden">
                 <h3 style="margin-top:0;">Horn Control</h3>
-                <div id="horn-armed-banner" class="horn-armed-banner hidden">&#9888; HORN ARMED &mdash; LIVE &#9888;</div>
                 <button id="horn-blast-btn" class="horn-blast-btn state-offline">HORN BLAST</button>
                 <select id="horn-pattern-select" aria-label="Blast pattern">
                     <option value="SHORT" selected>Short Blast (Default)</option>
@@ -946,7 +942,15 @@
                     <span class="horn-switch"><input type="checkbox" id="horn-arm-toggle" disabled><span class="horn-slider"></span></span>
                     <span>Arm Horn</span>
                 </label>
-                <button id="horn-kill-btn" class="btn-danger" style="margin-top:12px;">KILL HORN (stop now)</button>
+                <button id="horn-kill-btn" class="btn-danger" style="margin-top:12px;">KILL HORN</button>
+                <div class="horn-auto-block">
+                    <h4>Automatic Horns</h4>
+                    <div class="horn-auto-toggles">
+                        <label class="horn-switch-row"><span class="horn-switch"><input type="checkbox" class="horn-countdown-toggle"><span class="horn-slider"></span></span><span>Countdown Horn</span></label>
+                        <label class="horn-switch-row"><span class="horn-switch"><input type="checkbox" class="horn-finisher-toggle"><span class="horn-slider"></span></span><span>Finisher's Horn</span></label>
+                    </div>
+                </div>
+            </div>
             </div>
 
             <div id="edit-mode-warning" class="edit-mode-warning hidden"></div>
@@ -1238,7 +1242,7 @@
     </div>
 
     <script>
-        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzhem1VN12cxR54nQvZKvcXFs8q-Mg_7PEP5M-CqcLWx4eEOT__hxqe-N_UfebYTXKQ/exec';;
+        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyukdcNI1dbCSQPVFC9_Rph0qM_cF2gMG1IX5YE7sJB5yFEjKke0IP01zLw3wNNNBsvlw/exec';
 
         const yardstickData = [
             { boatClass: "125", yardstick: 123 }, { boatClass: "145", yardstick: 113 }, { boatClass: "29er", yardstick: 95 }, { boatClass: "420", yardstick: 112 }, { boatClass: "470", yardstick: 101 },
@@ -1731,7 +1735,7 @@
             { offsetMs: 0,       pattern: 'SHORT', label: 'start' }
         ];
         const hornSettings = Object.assign({ autoConnect: true, vendorId: HORN_VENDOR_ID, productId: 0 }, hornStorage('get'));
-        const hornAuto = { useHorn: false, countdown: false, finisher: true };
+        const hornAuto = { countdown: false, finisher: true };   // automatic horns only act while Horn Control is open
         const hornLink = { port: null, reader: null, writer: null, readLoop: null, rxBuf: '', nextId: 1, pending: new Map(), lastRx: 0, connecting: false, manualOff: false };
         const hornState = { link: 'disconnected', message: '', device: null, state: 'DISARMED', busy: false };
         const hornQueue = [];
@@ -1949,7 +1953,7 @@
                     if (hornFired.has(key) || now < due) continue;
                     hornFired.add(key);
                     // Horn/Countdown toggle state *at the moment of the event* decides whether it sounds.
-                    if (now - due <= HORN_EVENT_GRACE_MS && hornAuto.useHorn && hornAuto.countdown) hornAutoBlast(ev.pattern, ev.label);
+                    if (now - due <= HORN_EVENT_GRACE_MS && hornControlOpen() && hornAuto.countdown) hornAutoBlast(ev.pattern, ev.label);
                 }
                 if (now > start + 15000) hornCountdowns.delete(start);
             }
@@ -1957,26 +1961,16 @@
         const HORN_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" style="vertical-align:-2px" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/>';
         const HORN_ICON_ON = HORN_SVG + '<path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
         const HORN_ICON_OFF = HORN_SVG + '<path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-        function hornFinisherEnabled() { return hornAuto.useHorn && hornAuto.finisher; }
+        function hornControlOpen() { const c = hornEl('use-horn-control-checkbox'); return !!c && c.checked; }
+        function hornFinisherEnabled() { return hornControlOpen() && hornAuto.finisher; }
         function hornFinisherBlast() { if (hornFinisherEnabled()) hornAutoBlast('SHORT', 'finish'); }
         function hornFinisherIconSpan() {
             const on = hornFinisherEnabled();
             return `<span class="fin-horn-icon" title="Finisher's horn ${on ? 'ON' : 'OFF'}">${on ? HORN_ICON_ON : HORN_ICON_OFF}</span>`;
         }
-        function hornUseBlockHtml() {
-            const sw = (cls, label) => `<label class="horn-switch-row"><span class="horn-switch"><input type="checkbox" class="${cls}"><span class="horn-slider"></span></span><span>${label}</span></label>`;
-            return `<div class="horn-use-block">${sw('horn-use-toggle', 'Use Horn')}
-                <div class="horn-use-options hidden">${sw('horn-countdown-toggle', 'Countdown Horn')}${sw('horn-finisher-toggle', "Finisher's Horn")}
-                <div class="horn-auto-status"></div></div></div>`;
-        }
         function hornSyncAutoUI() {
-            const connected = hornState.link === 'connected', armed = connected && hornState.state !== 'DISARMED';
-            document.querySelectorAll('.horn-use-toggle').forEach(e => e.checked = hornAuto.useHorn);
             document.querySelectorAll('.horn-countdown-toggle').forEach(e => e.checked = hornAuto.countdown);
             document.querySelectorAll('.horn-finisher-toggle').forEach(e => e.checked = hornAuto.finisher);
-            document.querySelectorAll('.horn-use-options').forEach(e => e.classList.toggle('hidden', !hornAuto.useHorn));
-            const [cls, txt] = !connected ? ['bad', 'Horn NOT connected - nothing will sound'] : !armed ? ['warn', 'Horn DISARMED - automatic blasts only flash the test LED'] : ['ok', 'Horn connected and ARMED'];
-            document.querySelectorAll('.horn-auto-status').forEach(e => { e.className = 'horn-auto-status ' + cls; e.textContent = txt; });
             document.querySelectorAll('.fin-horn-icon').forEach(e => { const on = hornFinisherEnabled(); e.innerHTML = on ? HORN_ICON_ON : HORN_ICON_OFF; e.title = `Finisher's horn ${on ? 'ON' : 'OFF'}`; });
         }
 
@@ -1990,12 +1984,10 @@
             const connTxt = problem ? 'USB not supported' : connected ? 'Horn connected' : hornState.link === 'connecting' ? 'Connecting...' : 'Horn NOT connected';
             const connCls = connected ? 'ok' : hornState.link === 'connecting' ? 'warn' : 'bad';
             const section = hornEl('horn-control-section'); if (!section) return;
-            section.classList.toggle('horn-is-armed', armed);
-            hornEl('horn-armed-banner').classList.toggle('hidden', !armed);
             const btn = hornEl('horn-blast-btn');
             const [bCls, bHtml] = !connected ? ['offline', 'HORN BLAST<small>NOT CONNECTED</small>']
                 : active ? ['active', 'HORN SOUNDING<small>use KILL HORN to stop</small>']
-                : armed ? ['armed', 'HORN BLAST<small>ARMED &ndash; LIVE</small>']
+                : armed ? ['armed', 'HORN BLAST<small>ARMED</small>']
                 : ['disarmed', 'HORN BLAST<small>DISARMED &ndash; LED test only</small>'];
             btn.className = 'horn-blast-btn state-' + bCls; btn.innerHTML = bHtml;
             const cp = hornEl('horn-conn-pill'); cp.textContent = connTxt; cp.className = 'horn-pill ' + connCls;
@@ -2015,10 +2007,9 @@
         }
 
         function hornInit() {
-            hornEl('horn-use-slot-main').innerHTML = hornUseBlockHtml();
             const ac = hornEl('horn-autoconnect-checkbox'); ac.checked = !!hornSettings.autoConnect;
             ac.addEventListener('change', () => { hornSettings.autoConnect = ac.checked; hornStorage('set', hornSettings); hornLink.manualOff = false; if (ac.checked) hornAutoConnectTick(); });
-            hornEl('use-horn-control-checkbox').addEventListener('change', e => hornEl('horn-control-section').classList.toggle('hidden', !e.target.checked));
+            hornEl('use-horn-control-checkbox').addEventListener('change', e => { hornEl('horn-control-section').classList.toggle('hidden', !e.target.checked); hornSyncAutoUI(); });
             hornEl('horn-blast-btn').addEventListener('click', hornManualBlast);
             hornEl('horn-kill-btn').addEventListener('click', hornKill);
             hornEl('horn-arm-toggle').addEventListener('change', e => hornSetArmed(e.target.checked));
@@ -2032,8 +2023,7 @@
             hornEl('horn-test-btn').addEventListener('click', async () => { try { await hornSend('TEST', hornEl('horn-test-pattern').value); } catch (e) { hornNotify(hornErrText(e), 'error'); } });
             document.addEventListener('change', e => {
                 const t = e.target; if (!t.matches) return;
-                if (t.matches('.horn-use-toggle')) { hornAuto.useHorn = t.checked; if (t.checked) { hornAuto.countdown = false; hornAuto.finisher = true; } }
-                else if (t.matches('.horn-countdown-toggle')) hornAuto.countdown = t.checked;
+                if (t.matches('.horn-countdown-toggle')) hornAuto.countdown = t.checked;
                 else if (t.matches('.horn-finisher-toggle')) hornAuto.finisher = t.checked;
                 else return;
                 hornSyncAutoUI();
@@ -3369,7 +3359,6 @@
                             <button class="btn-edit ${isStarted ? 'hidden' : ''}" onclick="handleStartRace(event, ${sessionRaceIndex})">Start Race</button>
                             <button class="btn-danger ${!isStarted ? 'hidden' : ''}" onclick="handleResetStartTime(event, ${sessionRaceIndex})">Reset Start Time</button>
                         </div>
-                        ${hornUseBlockHtml()}
                     </div>`;
 
                 let tableHTML = `
